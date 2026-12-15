@@ -1,1 +1,143 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;background:#101216;color:#f5f7fb;
+ font-family:Arial,sans-serif;display:flex;justify-content:center;
+ align-items:center;padding:22px;
+}
+.app{width:100%;max-width:430px;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:17px;letter-spacing:5px;font-weight:bold}
+.status{font-size:11px;color:#8d99a9}
+.dot{display:inline-block;width:7px;height:7px;background:#56d6ff;border-radius:50%;margin-right:6px}
+h1{font-size:38px;font-weight:400;letter-spacing:2px;margin:75px 0 8px}
+.sub{color:#8c95a3;font-size:14px}
+.core{
+ width:190px;height:190px;margin:55px auto 30px;border-radius:50%;
+ border:1px solid #263b52;display:flex;align-items:center;justify-content:center;
+ box-shadow:0 0 55px #163d5a55,inset 0 0 40px #163d5a33;
+}
+.mic{
+ width:125px;height:125px;border:1px solid #315879;border-radius:50%;
+ background:linear-gradient(145deg,#172b3e,#101820);
+ color:#8bdcff;font-size:39px;cursor:pointer;
+}
+.mic:active{transform:scale(.96)}
+.listening .core{animation:pulse 1.5s infinite}
+@keyframes pulse{50%{box-shadow:0 0 75px #258acb99}}
+#message{min-height:28px;color:#b7c5d5;font-size:14px;margin:20px 0}
+select{
+ background:#1b2029;color:white;border:1px solid #303a48;
+ padding:12px 18px;border-radius:10px;margin:12px;
+}
+.hint{font-size:12px;color:#697585;margin-top:55px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+ <div class="top">
+  <div class="brand">JARVIS</div>
+  <div class="status"><span class="dot"></span><span id="status">READY</span></div>
+ </div>
+
+ <h1>Hello.</h1>
+ <div class="sub">Your personal assistant</div>
+
+ <div class="core">
+  <button class="mic" id="mic" onclick="startListening()">🎙</button>
+ </div>
+
+ <div id="message">Tap the microphone to speak</div>
+
+ <select id="language">
+  <option value="en-IN">English</option>
+  <option value="te-IN">Telugu</option>
+  <option value="hi-IN">Hindi</option>
+ </select>
+
+ <div class="hint">JARVIS AI · PERSONAL ASSISTANT</div>
+</div>
+
+<script>
+const app=document.getElementById("app");
+const statusText=document.getElementById("status");
+const message=document.getElementById("message");
+
+function speak(text){
+ message.textContent=text;
+ const speech=new SpeechSynthesisUtterance(text);
+ speech.lang=document.getElementById("language").value;
+ speech.rate=0.88;
+ speech.pitch=0.8;
+ speechSynthesis.cancel();
+ speechSynthesis.speak(speech);
+}
+
+function startListening(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  speak("Voice recognition is not supported in this browser.");
+  return;
+ }
+ const recognition=new SpeechRecognition();
+ recognition.lang=document.getElementById("language").value;
+ recognition.continuous=false;
+ recognition.interimResults=false;
+
+ statusText.textContent="LISTENING";
+ app.classList.add("listening");
+ message.textContent="Listening...";
+
+ recognition.onresult=function(event){
+  const command=event.results[0][0].transcript.toLowerCase();
+  message.textContent="You: "+command;
+  respond(command);
+ };
+ recognition.onerror=function(){
+  message.textContent="I couldn't hear you. Please try again.";
+ };
+ recognition.onend=function(){
+  statusText.textContent="READY";
+  app.classList.remove("listening");
+ };
+ recognition.start();
+}
+
+function respond(command){
+ if(command.includes("hello")||command.includes("హలో")){
+  speak("Hello. I am JARVIS. How can I help you?");
+ }
+ else if(command.includes("your name")||command.includes("నీ పేరు")){
+  speak("My name is JARVIS.");
+ }
+ else if(command.includes("time")){
+  speak("The time is "+new Date().toLocaleTimeString());
+ }
+ else if(command.includes("date")){
+  speak("Today is "+new Date().toDateString());
+ }
+ else if(command.includes("youtube")){
+  speak("Opening YouTube.");
+  window.open("https://youtube.com","_blank");
+ }
+ else if(command.includes("google")){
+  speak("Opening Google.");
+  window.open("https://google.com","_blank");
+ }
+ else if(command.includes("thank")){
+  speak("You're welcome.");
+ }
+ else{
+  speak("I am still learning this command. Please try another one.");
+ }
+}
+</script>
+</body>
+</html>
