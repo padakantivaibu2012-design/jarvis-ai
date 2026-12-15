@@ -74,8 +74,8 @@ function speak(text){
  message.textContent=text;
  const speech=new SpeechSynthesisUtterance(text);
  speech.lang=document.getElementById("language").value;
- speech.rate=0.88;
- speech.pitch=0.8;
+ speech.rate=0.82;
+speech.pitch=0.72;
  speechSynthesis.cancel();
  speechSynthesis.speak(speech);
 }
