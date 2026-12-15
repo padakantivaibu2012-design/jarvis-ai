@@ -97,6 +97,10 @@ const LANGS={en:'en-IN',te:'te-IN',hi:'hi-IN'};
 const LBL={idle:'Standby',listening:'Listening',thinking:'Thinking',speaking:'Speaking',paused:'Paused'};
 const HINT={idle:'',listening:'Listening…',thinking:'Thinking…',speaking:'',paused:'Paused. Tap the orb to resume.'};
 let lang='en',state='idle',active=false,paused=false,busy=false,rec=null,timer=null;
+const BRAIN="https://cool-cherry-5b3bjarvis-brain.padakantivaibu2012.workers.dev";
+const NEED_WAKE=true,WINDOW=30000; /* NEED_WAKE=false makes JARVIS answer everything it hears */
+const WAKE=/jarvis|jervis|garvis|జార్విస్|जार्विस|जारविस/i;
+let history=[],lastTalk=0;
 try{const s=localStorage.getItem('jarvis-lang');if(LANGS[s])lang=s}catch(e){}
 
 /* ---------- Replies in each language ---------- */
@@ -120,6 +124,10 @@ hi:{on:"जार्विस तैयार है। मैं सुन र�
  pause:"ठीक है, मैंने सुनना बंद कर दिया है। ज़रूरत हो तो गोले को टैप करें।",sw:"ठीक है, अब मैं हिंदी में बात करूँगा।",
  open:n=>`${n} खोल रहा हूँ।`,find:q=>`${q} के लिए खोज रहा हूँ।`,time:t=>`अभी समय ${t} है।`,date:d=>`आज ${d} है।`}
 };
+
+Object.assign(R.en,{yes:"Yes?",err:"I couldn't reach my brain. Please check your internet and try again.",lim:"I've reached my free limit for now. Please try again in a minute."});
+Object.assign(R.te,{yes:"చెప్పండి.",err:"నా మెదడుకు కనెక్ట్ కాలేకపోయాను. దయచేసి ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.",lim:"ప్రస్తుతానికి నా ఉచిత పరిమితి అయిపోయింది. ఒక నిమిషం తర్వాత మళ్లీ ప్రయత్నించండి."});
+Object.assign(R.hi,{yes:"जी, बोलिए।",err:"मैं अपने दिमाग से जुड़ नहीं पाया। कृपया इंटरनेट जाँचकर फिर कोशिश करें।",lim:"अभी मेरी मुफ़्त सीमा पूरी हो गई है। कृपया एक मिनट बाद फिर कोशिश करें।"});
 
 /* ---------- Words JARVIS understands (all three languages at once) ---------- */
 const OPEN=['open','launch','go to','ఓపెన్','తెరువు','తెరవండి','తెరవ','खोल','ओपन'];
@@ -169,7 +177,7 @@ function speak(text,o={}){
  busy=true;setState('speaking');addMsg('ai',text,o.link);
  let fin=false,guard;
  const finish=()=>{
-  if(fin)return;fin=true;clearTimeout(guard);busy=false;
+  if(fin)return;fin=true;clearTimeout(guard);busy=false;lastTalk=Date.now();
   setState(paused?'paused':'listening');scheduleListen(500);
   if(o.after)o.after();
  };
@@ -220,8 +228,10 @@ function pause(on){
 /* ---------- Understanding and answering ---------- */
 function handle(raw){
  busy=true;setState('thinking');addMsg('me',raw);
- const addressed=/jarvis|జార్విస్|जार्विस|जारविस/i.test(raw);
- const t=raw.toLowerCase().replace(/jarvis|జార్విస్|जार्विस|जारविस/g,' ').replace(/[.,!?।"]/g,' ').replace(/\s+/g,' ').trim();
+ const addressed=WAKE.test(raw);
+ const t=raw.toLowerCase().replace(new RegExp(WAKE.source,'gi'),' ').replace(/[.,!?।"]/g,' ').replace(/\s+/g,' ').trim();
+ const said=raw.replace(new RegExp(WAKE.source,'gi'),' ').replace(/\s+/g,' ').trim();
+ const brief=t.split(' ').length<=5,plain=brief&&!/\b(in|of|about)\b/.test(t);
  const r=R[lang];let reply=null,o={};
  const want=has(t,['english','ఇంగ్లీష్','अंग्रेज़ी','अंग्रेजी'])?'en':has(t,['telugu','తెలుగు','तेलुगु','तेलुगू'])?'te':has(t,['hindi','హిందీ','हिंदी','हिन्दी'])?'hi':null;
  const q=/\b(search|look up|google)\b|వెతుకు|వెతక|శోధించు|खोज|सर्च/.test(t)&&!has(t,OPEN)
@@ -233,17 +243,37 @@ function handle(raw){
  }else if(has(t,PAUSE)){reply=r.pause;o.after=()=>pause(true)}
  else if(q){const u='https://www.google.com/search?q='+encodeURIComponent(q);reply=r.find(q);o.link={label:'Open results',url:u};o.after=()=>window.open(u,'_blank')}
  else if(site){reply=r.open(site.n);o.link={label:'Open '+site.n,url:site.u};o.after=()=>window.open(site.u,'_blank')}
- else if(has(t,TIME))reply=r.time(new Date().toLocaleTimeString(LANGS[lang],{hour:'numeric',minute:'2-digit'}));
- else if(has(t,DATE))reply=r.date(new Date().toLocaleDateString(LANGS[lang],{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
- else if(has(t,NAME))reply=r.name;
- else if(has(t,HOW))reply=r.how;
- else if(has(t,HELP))reply=r.help;
- else if(has(t,THANKS))reply=r.thanks;
- else if(has(t,HELLO))reply=r.hello;
- else if(addressed)reply=r.unk;
+ else if(plain&&has(t,TIME))reply=r.time(new Date().toLocaleTimeString(LANGS[lang],{hour:'numeric',minute:'2-digit'}));
+ else if(plain&&has(t,DATE))reply=r.date(new Date().toLocaleDateString(LANGS[lang],{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+ else if(brief&&has(t,NAME))reply=r.name;
+ else if(brief&&has(t,HOW))reply=r.how;
+ else if(brief&&has(t,HELP))reply=r.help;
+ else if(brief&&has(t,THANKS))reply=r.thanks;
+ else if(brief&&has(t,HELLO))reply=r.hello;
+ else if(!NEED_WAKE||addressed||Date.now()-lastTalk<WINDOW){
+  if(said)return ask(said);
+  reply=r.yes;
+ }
 
- if(reply)speak(reply,o);
- else{addMsg('sys','Not a command I know yet.');busy=false;setState('listening');scheduleListen(200)}
+ if(reply){history=history.concat([{role:'user',text:raw},{role:'assistant',text:reply}]).slice(-12);speak(reply,o)}
+ else{addMsg('sys','Heard you. Say “Jarvis, …” to ask me anything.');busy=false;setState('listening');scheduleListen(200)}
+}
+
+async function ask(text){
+ history=history.concat([{role:'user',text}]).slice(-12);
+ const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),20000);
+ let out;
+ try{
+  const res=await fetch(BRAIN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,lang}),signal:ctrl.signal});
+  const d=await res.json().catch(()=>({}));
+  if(d.reply){out=d.reply;history.push({role:'assistant',text:out})}
+  else{
+   history.pop();out=res.status===429?R[lang].lim:R[lang].err;
+   addMsg('sys','Brain error: '+(d.error||'http '+res.status)+(d.status?' ('+d.status+')':''));
+  }
+ }catch(e){history.pop();out=R[lang].err}
+ clearTimeout(to);
+ speak(out);
 }
 
 /* ---------- Start, pause, language, screen ---------- */
@@ -263,7 +293,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 if(!SR)$('smsg').textContent='This browser cannot do voice recognition. Open this page in Chrome on Android.';
 setLang(lang);setState('idle');
-addMsg('sys','Say “Hello”, “What time is it?” or “Open YouTube”.');
+addMsg('sys','Say “Jarvis, …” and ask me anything.');
 </script>
 </body>
 </html>
